@@ -53,6 +53,7 @@ bool Parameters::load(ros::NodeHandle& pnh)
 {
   pnh.param("fake_imu", fake_imu_, false);
   pnh.param("fake_odom", fake_odom_, false);
+  pnh.param("measure_at_odom_stamp", measure_at_odom_stamp_, false);
   if (fake_imu_ && fake_odom_)
   {
     ROS_ERROR("One of IMU and Odometry must be enabled");

@@ -78,6 +78,11 @@ add_rostest_gtest(test_expansion_resetting tests/expansion_resetting_rostest.tes
 target_link_libraries(test_expansion_resetting ${catkin_LIBRARIES})
 add_dependencies(test_expansion_resetting mcl_3dl)
 
+add_rostest_gtest(test_measure_at_odom_stamp tests/measure_at_odom_stamp_rostest.test
+    src/test_measure_at_odom_stamp.cpp)
+target_link_libraries(test_measure_at_odom_stamp ${catkin_LIBRARIES})
+add_dependencies(test_measure_at_odom_stamp mcl_3dl)
+
 add_rostest_gtest(test_beam_label tests/beam_label_rostest.test
     src/test_beam_label.cpp)
 target_link_libraries(test_beam_label ${catkin_LIBRARIES})

@@ -10,6 +10,8 @@ Description of the node parameters and how to tune them.
     Point to map distance larger than *match\_dist\_min* is ignored in the likelihood calculation.
 - **match\_dist\_flat** (float, default: `0.05`, unit: meter):\
     Point-to-map distance smaller than *match\_dist\_flat* is clipped to *match\_dist\_flat*. Set to three-sigma of the input pointcloud noise or larger to avoid fixing to local minimums.
+- **measure\_at\_odom\_stamp** (bool, default: `false`):\
+    Match the accumulated pointcloud at the stamp of the odometry which the particles were last predicted to, and calculate map to odom transform from that odometry. Without it, the pointcloud is matched at its own stamp while map to odom transform is calculated from the latest odometry, so the transform lags behind by the latency of the pointcloud while the robot turns. Requires odom to base\_link transform at the odometry stamp: if it is not available, the measurement is skipped and the diagnostics reports an error.
 
 ## Expansion resetting
 

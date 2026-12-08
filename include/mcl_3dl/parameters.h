@@ -138,6 +138,7 @@ public:
   bool load(ros::NodeHandle& nh);
 
   bool fake_imu_, fake_odom_;
+  bool measure_at_odom_stamp_;
   double map_downsample_x_;
   double map_downsample_y_;
   double map_downsample_z_;

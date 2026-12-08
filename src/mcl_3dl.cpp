@@ -315,13 +315,17 @@ protected:
       return;
     }
     const std_msgs::Header& header = pc_accum_header_.back();
+    const bool at_odom_stamp = params_.measure_at_odom_stamp_ && has_odom_;
+    // The particles were last predicted to odom_prev_, the odometry at odom_last_.
+    const ros::Time measure_stamp = at_odom_stamp ? odom_last_ : header.stamp;
+    const State6DOF odom_at_measure = at_odom_stamp ? odom_prev_ : odom_;
 
     try
     {
       const geometry_msgs::TransformStamped trans = tfbuf_.lookupTransform(
           params_.frame_ids_["base_link"],
           pc_local_accum_->header.frame_id,
-          header.stamp, ros::Duration(0.1));
+          measure_stamp, ros::Duration(0.1));
 
       const Eigen::Affine3f trans_eigen =
           Eigen::Translation3f(
@@ -338,6 +342,11 @@ protected:
     catch (tf2::TransformException& e)
     {
       ROS_INFO("Failed to transform pointcloud: %s", e.what());
+      if (at_odom_stamp)
+      {
+        tf_at_odom_stamp_unavailable_ = true;
+        diag_updater_.force_update();
+      }
       return;
     }
     std::vector<Vec3> origins;
@@ -346,7 +355,7 @@ protected:
       try
       {
         const geometry_msgs::TransformStamped trans = tfbuf_.lookupTransform(
-            params_.frame_ids_["base_link"], header.stamp, h.frame_id, h.stamp, params_.frame_ids_["odom"]);
+            params_.frame_ids_["base_link"], measure_stamp, h.frame_id, h.stamp, params_.frame_ids_["odom"]);
         origins.push_back(Vec3(trans.transform.translation.x,
                                trans.transform.translation.y,
                                trans.transform.translation.z));
@@ -354,9 +363,15 @@ protected:
       catch (tf2::TransformException& e)
       {
         ROS_INFO("Failed to transform pointcloud: %s", e.what());
+        if (at_odom_stamp)
+        {
+          tf_at_odom_stamp_unavailable_ = true;
+          diag_updater_.force_update();
+        }
         return;
       }
     }
+    tf_at_odom_stamp_unavailable_ = false;
 
     const auto ts = boost::chrono::high_resolution_clock::now();
 
@@ -629,8 +644,8 @@ protected:
 
     Vec3 map_pos;
     Quat map_rot;
-    map_pos = e.pos_ - e.rot_ * odom_.rot_.inv() * odom_.pos_;
-    map_rot = e.rot_ * odom_.rot_.inv();
+    map_pos = e.pos_ - e.rot_ * odom_at_measure.rot_.inv() * odom_at_measure.pos_;
+    map_rot = e.rot_ * odom_at_measure.rot_.inv();
 
     bool jump = false;
     if (static_cast<int>(pf_->getParticleSize()) > params_.num_particles_)
@@ -680,8 +695,8 @@ protected:
     std::vector<geometry_msgs::TransformStamped> transforms;
     transforms.push_back(trans);
 
-    e.rot_ = map_rot * odom_.rot_;
-    e.pos_ = map_pos + map_rot * odom_.pos_;
+    e.rot_ = map_rot * odom_at_measure.rot_;
+    e.pos_ = map_pos + map_rot * odom_at_measure.pos_;
 
     assert(std::isfinite(e.pos_.x_));
     assert(std::isfinite(e.pos_.y_));
@@ -709,7 +724,7 @@ protected:
             0.1f, static_cast<float>(params_.num_particles_) / pf_->getParticleSize()));
 
     geometry_msgs::PoseWithCovarianceStamped pose;
-    pose.header.stamp = header.stamp;
+    pose.header.stamp = measure_stamp;
     pose.header.frame_id = trans.header.frame_id;
     pose.pose.pose.position.x = e.pos_.x_;
     pose.pose.pose.position.y = e.pos_.y_;
@@ -1130,6 +1145,10 @@ protected:
     {
       stat.summary(diagnostic_msgs::DiagnosticStatus::ERROR, "Valid points does not found.");
     }
+    else if (tf_at_odom_stamp_unavailable_)
+    {
+      stat.summary(diagnostic_msgs::DiagnosticStatus::ERROR, "Transform at the odometry stamp is not available.");
+    }
     else if (status_.convergence_status == mcl_3dl_msgs::Status::CONVERGENCE_STATUS_LARGE_STD_VALUE)
     {
       stat.summary(diagnostic_msgs::DiagnosticStatus::ERROR, "Too Large Standard Deviation.");
@@ -1297,6 +1316,7 @@ public:
     imu_quat_ = Quat(0.0, 0.0, 0.0, 1.0);
 
     has_odom_ = has_map_ = has_imu_ = false;
+    tf_at_odom_stamp_unavailable_ = false;
     localize_rate_.reset(new Filter(Filter::FILTER_LPF, 5.0, 0.0));
 
     if (params_.use_random_sampler_with_normal_)
@@ -1419,6 +1439,7 @@ protected:
   bool has_map_;
   bool has_odom_;
   bool has_imu_;
+  bool tf_at_odom_stamp_unavailable_;
   State6DOF odom_;
   State6DOF odom_prev_;
   State6DOF state_prev_;

@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<launch>
+  <arg name="measure_at_odom_stamp" default="true" />
+  <env name="GCOV_PREFIX" value="/tmp/gcov/measure_at_odom_stamp" />
+
+  <test test-name="test_measure_at_odom_stamp" pkg="mcl_3dl" type="test_measure_at_odom_stamp" time-limit="60" />
+
+  <node pkg="mcl_3dl" type="mcl_3dl" name="mcl_3dl" output="screen">
+    <param name="compatible" value="1" />
+    <param name="measure_at_odom_stamp" value="$(arg measure_at_odom_stamp)" />
+    <param name="likelihood/match_dist_min" value="0.3" />
+    <param name="likelihood/match_dist_flat" value="0.05" />
+    <param name="likelihood/clip_near" value="0.0" />
+    <param name="likelihood/clip_z_min" value="-1.0" />
+    <param name="likelihood/clip_z_max" value="3.0" />
+    <param name="map_clip_z_min" value="-1.0" />
+    <param name="map_clip_z_max" value="3.0" />
+    <param name="lpf_step" value="0" />
+    <param name="num_particles" value="128" />
+    <param name="resample_var_yaw" value="0.02" />
+  </node>
+</launch>
